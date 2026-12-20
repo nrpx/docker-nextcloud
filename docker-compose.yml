@@ -39,10 +39,10 @@ services:
         max-size: 10m
         max-file: '3'
         compress: 'true'
-    image: postgres:${PG_VERSION:-15-alpine}
+    image: postgres:${PG_VERSION:-18-alpine}
     restart: always
     volumes:
-      - ${NC_DB_PATH:-/opt/nextcloud/db}:/var/lib/postgresql/data
+      - ${NC_DB_PATH:-/opt/nextcloud/db18}:/var/lib/postgresql
     environment:
       POSTGRES_DB_FILE: /run/secrets/postgres_db
       POSTGRES_USER_FILE: /run/secrets/postgres_user

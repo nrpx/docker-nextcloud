@@ -2,7 +2,11 @@
 
 The target release is `nextcloud:35.0.2-fpm-alpine`. The `NC_VERSION` stack
 variable in Portainer overrides the Compose and Dockerfile defaults, so update
-that variable when selecting a release. PostgreSQL stays on major version 15.
+that variable when selecting a release. PostgreSQL tracks 18-alpine, first
+deployed at 18.7. The host directory /opt/nextcloud/db18 is mounted at
+/var/lib/postgresql. PGDATA is the 18/docker subdirectory. Never mount the
+old PostgreSQL 15 directory at this path. After accepting writes on 18,
+reverting Git alone would discard those writes from the application's view.
 
 ## Major upgrades
 
