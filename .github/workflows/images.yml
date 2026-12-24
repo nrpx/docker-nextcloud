@@ -1,0 +1,30 @@
+name: Compose
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Validate automatic updates without building or pulling images
+        run: |
+          python3 - <<'PY'
+          import json
+          import subprocess
+          output = subprocess.check_output(['docker', 'compose', '-f', 'docker-compose.yml', 'config', '--format', 'json'])
+          services = json.loads(output)['services']
+          label = 'com.centurylinklabs.watchtower.enable'
+          managed = {name: service['image'] for name, service in services.items()
+                     if service.get('labels', {}).get(label) == 'true'}
+          expected = {'db': 'postgres:18-alpine', 'redis': 'valkey/valkey:9-alpine', 'talk-hpb': 'ghcr.io/nextcloud-releases/aio-talk:latest'}
+          if managed != expected:
+              raise SystemExit('Check the changed Watchtower labels and floating image tracks')
+          PY
