@@ -8,6 +8,16 @@ deployed at 18.7. The host directory /opt/nextcloud/db18 is mounted at
 old PostgreSQL 15 directory at this path. After accepting writes on 18,
 reverting Git alone would discard those writes from the application's view.
 
+## FastCGI service discovery
+
+The web image requires nginx 1.27.3 or newer. The upstream uses Docker DNS
+to refresh the address of `app` when Compose replaces the PHP-FPM container.
+Rebuild the web image after changing the nginx configuration. Reloading the
+previous image will still use its bundled configuration.
+
+Run `python3 tests/fpm_dns.py` with a local Docker Engine to exercise an
+address change on a private test network without starting Nextcloud.
+
 ## Major upgrades
 
 Follow the [official upgrade rules](https://docs.nextcloud.com/server/stable/admin_manual/maintenance/upgrade.html)
