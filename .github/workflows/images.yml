@@ -28,3 +28,5 @@ jobs:
           if managed != expected:
               raise SystemExit('Check the changed Watchtower labels and floating image tracks')
           PY
+      - name: Verify FastCGI recovery after changing the app address
+        run: python3 tests/fpm_dns.py
