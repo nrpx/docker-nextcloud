@@ -33,6 +33,15 @@ x-nc-base: &nc-base
 
 services:
   db:
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          psql -XAtqw -U "$$(cat "$$POSTGRES_USER_FILE")" -d "$$(cat "$$POSTGRES_DB_FILE")" -v ON_ERROR_STOP=1 -c "SELECT NOT pg_is_in_recovery() AND EXISTS(SELECT 1 FROM oc_migrations)" 2>/dev/null | grep -qx t
+      interval: 30s
+      timeout: 8s
+      retries: 4
+      start_period: 2m
     logging:
       driver: json-file
       options:
@@ -55,6 +64,15 @@ services:
       - "com.centurylinklabs.watchtower.enable=true"
 
   redis:
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          valkey-cli ping | grep -qx PONG
+      interval: 30s
+      timeout: 8s
+      retries: 4
+      start_period: 2m
     logging:
       driver: json-file
       options:
@@ -71,6 +89,15 @@ services:
       - "com.centurylinklabs.watchtower.enable=true"
 
   app:
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          php -r 'exit(is_resource(@fsockopen("127.0.0.1",9000,$$e,$$s,3)) ? 0 : 1);'
+      interval: 30s
+      timeout: 8s
+      retries: 4
+      start_period: 2m
     logging:
       driver: json-file
       options:
@@ -153,6 +180,15 @@ services:
       - "com.centurylinklabs.watchtower.enable=true"
 
   web:
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -T 4 -qO- http://127.0.0.1/status.php | grep -q '"needsDbUpgrade":false'
+      interval: 30s
+      timeout: 8s
+      retries: 4
+      start_period: 2m
     logging:
       driver: json-file
       options:
@@ -175,6 +211,15 @@ services:
       - npm_nw
 
   cron:
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          test -s /var/www/html/cron.php && grep -aqw crond /proc/1/cmdline
+      interval: 30s
+      timeout: 8s
+      retries: 4
+      start_period: 2m
     logging:
       driver: json-file
       options:

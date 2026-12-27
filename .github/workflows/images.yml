@@ -21,6 +21,10 @@ jobs:
           import subprocess
           output = subprocess.check_output(['docker', 'compose', '-f', 'docker-compose.yml', 'config', '--format', 'json'])
           services = json.loads(output)['services']
+          for name in ['app', 'cron', 'db', 'redis', 'web']:
+              probe = services[name]['healthcheck']
+              if probe['test'][0] != 'CMD-SHELL' or not probe['test'][1] or probe['retries'] < 3:
+                  raise SystemExit(f'Missing readiness check for {name}')
           label = 'com.centurylinklabs.watchtower.enable'
           managed = {name: service['image'] for name, service in services.items()
                      if service.get('labels', {}).get(label) == 'true'}
