@@ -37,7 +37,7 @@ services:
       test:
         - CMD-SHELL
         - >-
-          psql -XAtqw -U "$$(cat "$$POSTGRES_USER_FILE")" -d "$$(cat "$$POSTGRES_DB_FILE")" -v ON_ERROR_STOP=1 -c "SELECT NOT pg_is_in_recovery() AND EXISTS(SELECT 1 FROM oc_migrations)" 2>/dev/null | grep -qx t
+          result=$$(psql -XAtqw -U "$$(cat "$$POSTGRES_USER_FILE")" -d "$$(cat "$$POSTGRES_DB_FILE")" -v ON_ERROR_STOP=1 -c "SELECT NOT pg_is_in_recovery() AND current_setting('transaction_read_only') = 'off'" 2>/dev/null) && test "$$result" = t
       interval: 30s
       timeout: 8s
       retries: 4
@@ -184,7 +184,10 @@ services:
       test:
         - CMD-SHELL
         - >-
-          wget -T 4 -qO- http://127.0.0.1/status.php | grep -q '"needsDbUpgrade":false'
+          status=$$(wget -T 4 -qO- http://127.0.0.1/status.php) &&
+          for field in installed:true maintenance:false needsDbUpgrade:false; do
+            echo "$$status" | grep -Eq "\"$${field%:*}\"[[:space:]]*:[[:space:]]*$${field#*:}[[:space:]]*[,}]" || exit 1;
+          done
       interval: 30s
       timeout: 8s
       retries: 4
@@ -215,9 +218,12 @@ services:
       test:
         - CMD-SHELL
         - >-
-          test -s /var/www/html/cron.php && grep -aqw crond /proc/1/cmdline
-      interval: 30s
-      timeout: 8s
+          grep -aqw crond /proc/1/cmdline &&
+          last=$$(su -s /bin/sh www-data -c 'php /var/www/html/occ config:app:get core lastcron' 2>/dev/null) &&
+          now=$$(date +%s) &&
+          test "$$last" -le "$$now" && test "$$last" -gt "$$((now - 900))"
+      interval: 2m
+      timeout: 20s
       retries: 4
       start_period: 2m
     logging:

@@ -34,3 +34,5 @@ jobs:
           PY
       - name: Verify FastCGI recovery after changing the app address
         run: python3 tests/fpm_dns.py
+      - name: Exercise readiness probes against failures offline
+        run: python3 tests/readiness.py
