@@ -33,6 +33,15 @@ x-nc-base: &nc-base
 
 services:
   db:
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          result=$$(psql -XAtqw -U "$$(cat "$$POSTGRES_USER_FILE")" -d "$$(cat "$$POSTGRES_DB_FILE")" -v ON_ERROR_STOP=1 -c "SELECT NOT pg_is_in_recovery() AND current_setting('transaction_read_only') = 'off'" 2>/dev/null) && test "$$result" = t
+      interval: 30s
+      timeout: 8s
+      retries: 4
+      start_period: 2m
     logging:
       driver: json-file
       options:
@@ -55,6 +64,15 @@ services:
       - "com.centurylinklabs.watchtower.enable=true"
 
   redis:
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          valkey-cli ping | grep -qx PONG
+      interval: 30s
+      timeout: 8s
+      retries: 4
+      start_period: 2m
     logging:
       driver: json-file
       options:
@@ -71,6 +89,15 @@ services:
       - "com.centurylinklabs.watchtower.enable=true"
 
   app:
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          php -r 'exit(is_resource(@fsockopen("127.0.0.1",9000,$$e,$$s,3)) ? 0 : 1);'
+      interval: 30s
+      timeout: 8s
+      retries: 4
+      start_period: 2m
     logging:
       driver: json-file
       options:
@@ -153,6 +180,18 @@ services:
       - "com.centurylinklabs.watchtower.enable=true"
 
   web:
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          status=$$(wget -T 4 -qO- http://127.0.0.1/status.php) &&
+          for field in installed:true maintenance:false needsDbUpgrade:false; do
+            echo "$$status" | grep -Eq "\"$${field%:*}\"[[:space:]]*:[[:space:]]*$${field#*:}[[:space:]]*[,}]" || exit 1;
+          done
+      interval: 30s
+      timeout: 8s
+      retries: 4
+      start_period: 2m
     logging:
       driver: json-file
       options:
@@ -175,6 +214,18 @@ services:
       - npm_nw
 
   cron:
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          grep -aqw crond /proc/1/cmdline &&
+          last=$$(su -s /bin/sh www-data -c 'php /var/www/html/occ config:app:get core lastcron' 2>/dev/null) &&
+          now=$$(date +%s) &&
+          test "$$last" -le "$$now" && test "$$last" -gt "$$((now - 900))"
+      interval: 2m
+      timeout: 20s
+      retries: 4
+      start_period: 2m
     logging:
       driver: json-file
       options:
