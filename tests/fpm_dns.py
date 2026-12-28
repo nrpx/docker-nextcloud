@@ -1,4 +1,5 @@
 """Exercise the real nginx configuration with two successive PHP-FPM addresses."""
+import json
 import subprocess
 import tempfile
 import time
@@ -27,6 +28,12 @@ def wait_for(web, expected):
 
 
 def main():
+    config = json.loads(docker("compose", "-f", str(ROOT / "docker-compose.yml"),
+                               "config", "--format", "json"))
+    probe = config["services"]["app"]["healthcheck"]
+    assert probe["test"] == ["CMD-SHELL", "exec /bin/busybox nc -z -w 3 127.0.0.1 9000"]
+    assert probe["interval"] == "30s" and probe["retries"] == 4
+    command = probe["test"][1]
     with ExitStack() as cleanup:
         root = Path(cleanup.enter_context(tempfile.TemporaryDirectory()))
         script = root / "status.php"
@@ -54,12 +61,17 @@ def main():
                     f"type=bind,src={conf},dst=/etc/nginx/nginx.conf,readonly")
         docker("exec", web, "nginx", "-t")
         wait_for(web, "before")
+        docker("exec", first, "sh", "-c", command)
+        closed = command.removesuffix("9000") + "1"
+        refused = subprocess.run(["docker", "exec", first, "sh", "-c", closed], timeout=10)
+        assert refused.returncode == 1, "Expected connection refusal on loopback port 1"
         # Keep the old IP allocated until the replacement has its own IP.
         second = app("after")
         if not address(second) or address(first) == address(second):
             raise RuntimeError("Expected a different IP for the new FPM instance")
         docker("network", "disconnect", network, first)
         wait_for(web, "after")
+        docker("exec", second, "sh", "-c", command)
         if docker("inspect", "-f", "{{.RestartCount}}", web) != "0":
             raise RuntimeError("nginx restarted")
 
